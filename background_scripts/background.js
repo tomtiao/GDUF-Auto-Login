@@ -1,7 +1,7 @@
-'use strict';
+import './backgroundPortalDetection.js';
+import { defaultUsername } from '../util.js';
 
-let defaultUsername = '123456789',
-    defaultPassword = '123456',
+const defaultPassword = '123456',
     autoClose = true,
     showPasswordOnPopUp = false,
     backgroundAutoLogin = false,
@@ -40,10 +40,6 @@ const handleInstall = (/** @type {chrome.runtime.InstalledDetails} */ request) =
                 backgroundAutoLogin
             }, () => {
                 if (request.reason == 'install') {
-                    console.debug(`Username and password set to ${username} and ${password}`);
-                    console.debug(`Automatically close the tab after login is set to ${autoClose}`);
-                    console.debug(`Show password in the pop-up menu is set to ${showPasswordOnPopUp}`);
-                    console.debug(`Auto background login is set to ${backgroundAutoLogin}`);
                     chrome.runtime.openOptionsPage();
                 }
                 
@@ -59,9 +55,15 @@ chrome.runtime.onInstalled.addListener(handleInstall);
 
 // message from content.js, close the tab after login
 const /** @type {(message: { closeTab: boolean }, sender: chrome.runtime.MessageSender) => void} */ handleCloseTab = (message, sender) => {
-    if (message.closeTab && sender.tab && sender.tab.id) {
+    if (message.closeTab && sender.tab?.id !== undefined) {
         chrome.tabs.remove(sender.tab.id);
     }
 };
 
-chrome.runtime.onMessage.addListener(handleCloseTab);
+chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message.openOptions) {
+        chrome.runtime.openOptionsPage();
+    } else {
+        handleCloseTab(message, sender);
+    }
+});

@@ -121,7 +121,7 @@ const start = async () => {
             ${username} ${password}`;
             
             alert(invalidInputAlert);
-            chrome.runtime.openOptionsPage();
+            chrome.runtime.sendMessage({ openOptions: true });
         }
     } else {
         // user manually goes to the logout page, portalLogout.do*.

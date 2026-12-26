@@ -1,6 +1,6 @@
 import Component from './component.js';
 import Swapper from './swapper.js';
-import { getValue } from './util.js';
+import { backgroundPermissions, getValue } from './util.js';
 
 const debounce = (/** @type {TimerHandler} */ f, /** @type {number | undefined} */ timeout) => {
     /**
@@ -51,7 +51,12 @@ class Settings extends Component {
 
         // set controls value
         const setValueAsync = getValue(inputs.map(input => input.name))
-            .then((/** @type {Record<string, unknown>} */ object) =>
+            .then(async (/** @type {Record<string, unknown>} */ object) => {
+                if (object.backgroundAutoLogin) {
+                    object.backgroundAutoLogin =
+                        await (globalThis.browser ?? chrome).permissions.contains(backgroundPermissions);
+                }
+
                 Object.entries(object)
                     .forEach(([k, v]) => {
                         const /** @type {HTMLInputElement} */ control = form[k];
@@ -62,8 +67,8 @@ class Settings extends Component {
                         } else {
                             console.warn(`unable to set ${k}: ${v}`);
                         }
-                    })
-            );
+                    });
+            });
         
         const status = document.querySelector('#status');
         if (!status) throw new TypeError('unable to find status');
@@ -85,9 +90,6 @@ class Settings extends Component {
                 [usernameInput.name]: usernameInput.value,
                 [passwordInput.name]: passwordInput.value
             });
-
-            // trigger background detection alarm set up
-            chrome.runtime.sendMessage({ setDetectionNow: true });
 
             showStatusThenHide(chrome.i18n.getMessage('accountStatus', [usernameInput.value, passwordInput.value]));
         });
@@ -120,47 +122,27 @@ class Settings extends Component {
                 showStatusThenHide(message);
             },
             backgroundAutoLogin: (/** @type {Event & { target: HTMLInputElement }} */ e) => {
-                const checked = e.target.checked;
-                
-                chrome.runtime.getBackgroundPage(page => {
-                    if (!page) throw new Error('no background page!');
-    
-                    const requestPermissions = {
-                        permissions: ['background'],
-                        // @ts-ignore
-                        origins: page.detectionURLs
-                    };
+                const checkbox = e.target;
 
-                    chrome.permissions.contains(requestPermissions, permission => {
-                        if (permission) {
-                            if (checked) return; // already has permission
-                            
-                            chrome.storage.sync.set({ backgroundAutoLogin: checked });
-
-                            chrome.permissions.remove(requestPermissions);
-                            return;
-                        }
-                        if (!checked) return;
-
-                        chrome.permissions.request(requestPermissions, granted => {
-                            if (granted) {
-                                chrome.storage.sync.set({ backgroundAutoLogin: checked });
-
-                                const message =
-                                    chrome.i18n.getMessage('detectInBackgroundAndAutoLogin',
-                                        checked ?
-                                        chrome.i18n.getMessage('on') :
-                                        chrome.i18n.getMessage('off')
-                                    );
-                    
-                                showStatusThenHide(message);
-                            } else { // user refuses to give permission, reset the checkbox
-                                e.target.checked = false;
-                            }
-                        });
+                if (!checkbox.checked) {
+                    chrome.storage.sync.set({ backgroundAutoLogin: false }, () => {
+                        chrome.permissions.remove(backgroundPermissions);
                     });
+                    return;
+                }
+
+                // Request optional permissions directly from the checkbox gesture.
+                chrome.permissions.request(backgroundPermissions, granted => {
+                    if (chrome.runtime.lastError || !granted) {
+                        checkbox.checked = false;
+                        return;
+                    }
+
+                    chrome.storage.sync.set({ backgroundAutoLogin: true });
+                    showStatusThenHide(chrome.i18n.getMessage(
+                        'detectInBackgroundAndAutoLogin', chrome.i18n.getMessage('on')
+                    ));
                 });
-                
             },
             notImplemented: (/** @type {string} */ id) => console.error(`${id} is not implemented.`)
         };

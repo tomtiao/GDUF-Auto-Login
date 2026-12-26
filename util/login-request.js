@@ -1,3 +1,9 @@
+const campusOrigin = 'http://10.69.69.72';
+
+export function isCampusPortal(/** @type {URL} */ url) {
+    return url.origin === campusOrigin && url.pathname === '/portal.do' && !url.username && !url.password;
+}
+
 const stringifyValue = (/** @type {Record<string, unknown>} */ o) =>
     Object.fromEntries(
         Object.entries(o)
@@ -17,6 +23,8 @@ async function sendLoginRequest(
     }
 ) {
     
+    if (!isCampusPortal(loginURL)) throw new Error('Unexpected campus login URL');
+
     const VERSION = 0;
     const PORTAL_PAGE_ID = 1;
 
@@ -39,9 +47,13 @@ async function sendLoginRequest(
 
     const requestParams = new URLSearchParams(params);
 
-    const requestUrl = new URL(`${loginURL.origin}/quickauth.do?${requestParams}`);
+    const requestUrl = new URL(`${campusOrigin}/quickauth.do?${requestParams}`);
 
-    const resp = await fetch(requestUrl.toString(), { credentials: 'same-origin', mode: 'no-cors' });
+    const resp = await fetch(requestUrl.toString(), {
+        credentials: 'same-origin',
+        redirect: 'error',
+        signal: AbortSignal.timeout(5000)
+    });
 
     if (resp.ok) {
         return /** @type {{ code: string; message: string }} */ await resp.json();
