@@ -28,6 +28,10 @@
 
   - [Releases · tomtiao/GDUF-Auto-Login](https://github.com/tomtiao/GDUF-Auto-Login/releases)
 
+## 打包 Edge 商店更新
+
+在仓库根目录运行 `python3 scripts/package-edge.py`，生成可上传到 Partner Center 的 ZIP。打包时会移除 Edge 商店不接受的 Firefox 清单字段。
+
 ## 使用说明
 
 1. 安装扩展
